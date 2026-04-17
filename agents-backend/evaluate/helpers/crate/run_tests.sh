@@ -1,4 +1,3 @@
-#!/bin/bash
 set -e
 
 echo "=== Running Tests for ${COMMIT_SHA:0:7} ==="
@@ -17,6 +16,11 @@ echo "--- Using Docker Image: ${IMAGE_TAG} ---"
 echo "CPU detected: ${MAX_CPU}"
 echo "Maven threads: ${MAVEN_THREADS}"
 echo "Surefire forks: ${SUREFIRE_FORKS}"
+
+# When running inside an outer Docker container but using host Docker daemon,
+# inner bind mounts must use host-visible paths.
+MOUNT_PROJECT_DIR="${HOST_PROJECT_DIR:-${PROJECT_DIR}}"
+echo "--- Inner Docker mount path: ${MOUNT_PROJECT_DIR} ---"
 
 # 1. Configure Test Command
 if [ "${TEST_TARGETS:-}" == "ALL" ]; then
@@ -64,7 +68,7 @@ echo "--- Executing: ${MVN_CMD} ---"
 if ${DOCKER_CMD} run --rm \
     --dns=8.8.8.8 \
     -v "maven-cache-crate:/root/.m2" \
-    -v "${PROJECT_DIR}:/repo" \
+    -v "${MOUNT_PROJECT_DIR}:/repo" \
     -w /repo \
     "${IMAGE_TAG}" \
     bash -c "git config --global --add safe.directory /repo && \
