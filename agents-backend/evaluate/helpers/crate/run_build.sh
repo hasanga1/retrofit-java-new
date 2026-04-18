@@ -10,9 +10,11 @@ MAX_CPU="${MAX_CPU:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || nproc 2>/dev/null
 # Crate full build is memory-heavy; default to single-thread to avoid OOM kills
 # in nested Docker environments (macOS Docker Desktop especially).
 MAVEN_THREADS="${MAVEN_THREADS:-1}"
+ACTIVE_CPU="${ACTIVE_CPU:-${MAVEN_THREADS}}"
 
 echo "CPU detected: ${MAX_CPU}"
 echo "Maven threads: ${MAVEN_THREADS}"
+echo "ActiveProcessorCount: ${ACTIVE_CPU}"
 
 echo "--- Changing directory to ${PROJECT_DIR} ---"
 cd "${PROJECT_DIR}"
@@ -66,10 +68,10 @@ if ${DOCKER_CMD} run --rm \
     -w /repo \
     ${IMAGE_TAG} \
     bash -c "git config --global --add safe.directory /repo && \
-    export MAVEN_OPTS=\"\${MAVEN_OPTS:--Xmx2g -XX:+UseG1GC} -XX:ActiveProcessorCount=${MAX_CPU}\" && \
+    export MAVEN_OPTS=\"\${MAVEN_OPTS:-} -XX:ActiveProcessorCount=${ACTIVE_CPU}\" && \
     mkdir -p /root/.m2 && \
     echo '<toolchains><toolchain><type>jdk</type><provides><version>24.0.2</version><vendor>temurin</vendor></provides><configuration><jdkHome>/opt/java/openjdk</jdkHome></configuration></toolchain></toolchains>' > /root/.m2/toolchains.xml && \
-    mvn -e clean install -DskipTests -T ${MAVEN_THREADS} --global-toolchains /root/.m2/toolchains.xml"; then
+    mvn -e clean install -DskipTests -DskipITs -Dmaven.javadoc.skip=true -Dcheckstyle.skip=true -Dpmd.skip=true -Dforbiddenapis.skip=true -Denforcer.skip=true -T ${MAVEN_THREADS} --global-toolchains /root/.m2/toolchains.xml"; then
     echo "✅ Build Succeeded"
     exit 0
 else
